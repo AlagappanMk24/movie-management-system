@@ -30,7 +30,10 @@
           "Port": 7195
         }
       ],
-      "SwaggerKey": "Userservice"
+      "SwaggerKey": "Userservice",
+      "AuthenticationOptions": {
+        "AuthenticationProviderKey": "IdentityServiceKey"
+      }
     },
     {
       "UpstreamPathTemplate": "/api/user/{everything}",

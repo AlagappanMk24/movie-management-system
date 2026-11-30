@@ -132,7 +132,7 @@ namespace BookingService.Application.Services
                     ShowId = request.ShowId,
                     SeatCount = seats.Count,
                     PaymentMethod = request.PaymentMethod,
-                    PaymentStatus = BookingStatus.Pending,
+                    PaymentStatus = BookingPaymentStatus.Pending,
                     TotalAmount = seats.Count * showDetails.Price,
                     Created = now,
                     Modified = now
@@ -149,7 +149,7 @@ namespace BookingService.Application.Services
                         Modified = now
                     }).ToList());
 
-                _expiryJob.ScheduleExpiry(created.Id, TimeSpan.FromMinutes(2));
+                _expiryJob.ScheduleExpiry(created.Id, TimeSpan.FromMinutes(15));
 
                 // 6. Publish event (booking is already committed → MQ failure must not 500)
                 //try
@@ -236,7 +236,7 @@ namespace BookingService.Application.Services
                     UserId = request.UserId,
                     SeatCount = request.SeatNos.Count,
                     TotalAmount = request.SeatNos.Count * showDetails.Price,
-                    PaymentStatus = BookingStatus.Pending,
+                    PaymentStatus = BookingPaymentStatus.Pending,
                     PaymentMethod = "UPI",
                     Created = DateTime.Now,
                     Modified = DateTime.Now
@@ -253,8 +253,7 @@ namespace BookingService.Application.Services
                          Modified = now
                      }).ToList());
 
-                //_expiryJob.ScheduleExpiry(createdBooking.Id, TimeSpan.FromMinutes(15));
-                _expiryJob.ScheduleExpiry(createdBooking.Id, TimeSpan.FromMinutes(2));
+                _expiryJob.ScheduleExpiry(createdBooking.Id, TimeSpan.FromMinutes(15));
 
                 // 6. Publish a "BookingConfirmed" event so other services (like EmailService) can react
                 var movie = await _gateway.GetMovieAsync(showDetails.MovieId);
@@ -403,13 +402,13 @@ namespace BookingService.Application.Services
                 throw new KeyNotFoundException($"Booking {bookingId} not found.");
 
             // 2. Validate status is known
-            if (!BookingStatus.Allowed.Contains(newStatus))
+            if (!BookingPaymentStatus.Allowed.Contains(newStatus))
             {
                 throw new InvalidOperationException(
-                    $"Invalid status '{newStatus}'. Allowed values: {string.Join(", ", BookingStatus.Allowed)}.");
+                    $"Invalid status '{newStatus}'. Allowed values: {string.Join(", ", BookingPaymentStatus.Allowed)}.");
             }
 
-            var oldStatus = booking.PaymentStatus ?? BookingStatus.Pending;
+            var oldStatus = booking.PaymentStatus ?? BookingPaymentStatus.Pending;
 
             // 3. If status unchanged → no-op (idempotent)
             if (string.Equals(oldStatus, newStatus, StringComparison.OrdinalIgnoreCase))
@@ -420,7 +419,7 @@ namespace BookingService.Application.Services
             }
 
             // 4. Validate transition
-            if (!BookingStatus.AllowedTransitions.TryGetValue(oldStatus, out var allowed)
+            if (!BookingPaymentStatus.AllowedTransitions.TryGetValue(oldStatus, out var allowed)
                 || !allowed.Contains(newStatus))
             {
                 throw new InvalidOperationException(
@@ -428,7 +427,7 @@ namespace BookingService.Application.Services
             }
 
             // 5. If new status = Cancelled → release seats so they're re-bookable
-            if (string.Equals(newStatus, BookingStatus.Cancelled, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(newStatus, BookingPaymentStatus.Cancelled, StringComparison.OrdinalIgnoreCase))
             {
                 await _seatRepository.SoftDeleteSeatsByBookingIdAsync(bookingId);
                 _logger.LogInformation("Released all seats for Booking {BookingId} (cancelled).", bookingId);
@@ -440,8 +439,8 @@ namespace BookingService.Application.Services
             await _bookingRepository.UpdateBookingAsync(booking);
 
             // 7. If new status = Completed/Paid → publish BookingConfirmed event
-            if (string.Equals(newStatus, BookingStatus.Completed, StringComparison.OrdinalIgnoreCase)
-             || string.Equals(newStatus, BookingStatus.Paid, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(newStatus, BookingPaymentStatus.Completed, StringComparison.OrdinalIgnoreCase)
+             || string.Equals(newStatus, BookingPaymentStatus.Paid, StringComparison.OrdinalIgnoreCase))
             {
                 try
                 {

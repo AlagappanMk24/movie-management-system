@@ -35,7 +35,7 @@ namespace BookingService.Infrastructure.Jobs
             var booking = await _bookingRepository.GetBookingByIdAsync(bookingId);
 
             // Skip if booking no longer exists or has already progressed beyond Pending
-            if (booking == null || !string.Equals(booking.PaymentStatus, BookingStatus.Pending, StringComparison.OrdinalIgnoreCase))
+            if (booking == null || !string.Equals(booking.PaymentStatus, BookingPaymentStatus.Pending, StringComparison.OrdinalIgnoreCase))
                 return;
 
             _logger.LogWarning("Expiry job: Booking {BookingId} is still Pending — auto-cancelling.", bookingId);

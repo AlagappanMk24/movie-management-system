@@ -3,7 +3,7 @@
     /// <summary>
     /// Allowed booking payment/operational statuses.
     /// </summary>
-    public static class BookingStatus
+    public static class BookingPaymentStatus
     {
         public const string Pending = "Pending";
         public const string Completed = "Completed";

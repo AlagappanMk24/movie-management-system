@@ -5,6 +5,7 @@ using BookingService.Application.DTOs.Excel;
 using BookingService.Application.DTOs.Requests;
 using BookingService.Application.DTOs.Responses;
 using BookingService.Domain.Entities;
+using BookingService.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
@@ -621,10 +622,54 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        [Authorize]
         public async Task<IActionResult> DownloadTicket(Guid bookingId)
         {
             try
             {
+                // 1. Fetch booking to validate ownership and state
+                var booking = await _bookingService.GetBookingByIdAsync(bookingId);
+                if (booking == null)
+                {
+                    return NotFound(new { success = false, message = $"Booking with ID {bookingId} was not found." });
+                }
+
+                // 2. Verify ownership (or Admin)
+                var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+                var isOwner = Guid.TryParse(userIdClaim, out var currentUserId) && booking.UserId == currentUserId;
+
+                if (!isOwner && !User.IsInRole("Admin"))
+                {
+                    _logger.LogWarning("User attempted to download ticket for booking {BookingId} they don't own.", bookingId);
+                    return Forbid();
+                }
+
+                // 3. Only allow download for successful payment statuses
+                var downloadableStatuses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    BookingPaymentStatus.Completed,
+                    BookingPaymentStatus.Paid
+                };
+
+                if (!downloadableStatuses.Contains(booking.PaymentStatus))
+                {
+                    string message = booking.PaymentStatus.ToLowerInvariant() switch
+                    {
+                        "cancelled" => "Ticket cannot be downloaded because this booking has been cancelled.",
+                        "pending" => "Ticket cannot be downloaded. Please complete the payment first.",
+                        "failed" => "Ticket cannot be downloaded. Payment for this booking has failed.",
+                        "refunded" => "Ticket cannot be downloaded. This booking has been refunded.",
+                        _ => $"Ticket cannot be downloaded. Current booking status is '{booking.PaymentStatus}'."
+                    };
+
+                    return BadRequest(new
+                    {
+                        success = false,
+                        message
+                    });
+                }
+
+                // 4. Generate PDF
                 var ticket = await _ticketPdfService.BuildTicketPdfModelAsync(bookingId);
                 var pdfBytes = _ticketPdfService.GenerateTicketPdf(ticket);
 
@@ -664,17 +709,38 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        [Authorize]
         public async Task<IActionResult> GetQrCode(Guid bookingId)
         {
             try
             {
+                var booking = await _bookingService.GetBookingByIdAsync(bookingId);
+                if (booking == null)
+                {
+                    return NotFound(new { success = false, message = $"Booking with ID {bookingId} was not found." });
+                }
+
+                var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+                var isOwner = Guid.TryParse(userIdClaim, out var currentUserId) && booking.UserId == currentUserId;
+
+                if (!isOwner && !User.IsInRole("Admin"))
+                {
+                    return Forbid();
+                }
+
+                var validStatuses = new[] { "Completed", "Paid" };
+                if (!validStatuses.Contains(booking.PaymentStatus, StringComparer.OrdinalIgnoreCase))
+                {
+                    return BadRequest(new
+                    {
+                        success = false,
+                        message = $"QR code is only available for confirmed bookings. Current status: '{booking.PaymentStatus}'."
+                    });
+                }
+
                 var ticket = await _ticketPdfService.BuildTicketPdfModelAsync(bookingId);
 
-                return File(
-                    ticket.QrCodeImage,
-                    "image/png",
-                    $"QR_{bookingId}.png"
-                );
+                return File(ticket.QrCodeImage, "image/png", $"QR_{bookingId}.png");
             }
             catch (KeyNotFoundException ex)
             {

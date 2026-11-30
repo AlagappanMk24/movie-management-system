@@ -32,11 +32,25 @@ namespace BookingService.Infrastructure.Documents
             var screen = await _gateway.GetScreenAsync(showDetails.ScreenId);
             var theatre = await _gateway.GetTheatreAsync(screen.TheatreId);
 
-            var movieBaseUrl = _configuration["MicroServiceUrls:Movieservice"];
-            byte[] posterBytes = await _gateway.DownloadImageAsync($"{movieBaseUrl}{movie.PosterUrl}");
+            // Resilient image download — don't crash if poster fails
+            byte[] posterBytes = [];
+            if (!string.IsNullOrWhiteSpace(movie.PosterUrl))
+            {
+                try
+                {
+                    var movieBaseUrl = _configuration["MicroServiceUrls:Movieservice"];
+                    posterBytes = await _gateway.DownloadImageAsync($"{movieBaseUrl}{movie.PosterUrl}");
+                }
+                catch (Exception)
+                {
+                    // Silently ignore — PDF will render without poster
+                }
+            }
+
             var seatList = await _seatRepository.GetBookedSeatsByBookingIdAsync(bookingId);
 
-            var qrText = $"BOOKING:{booking.Id}\nMOVIE:{movie.Title}\nDATE:{showDetails.ShowDate:dd-MM-yyyy}\nTIME:{showDetails.ShowTime}\nSCREEN:{screen.ScreenName}";
+            var qrText = $"BOOKING:{booking.Id}\nMOVIE:{movie.Title}\nDATE:{showDetails.ShowDate:dd-MM-yyyy}\nTIME:{showDetails.ShowTime}\n" +
+                $"SCREEN:{screen.ScreenName}";
             
             var qrBytes = QrCodeHelper.GenerateQrCode(qrText);
 

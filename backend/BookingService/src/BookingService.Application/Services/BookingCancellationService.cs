@@ -28,7 +28,7 @@ namespace BookingService.Application.Services
             if (booking == null) return false;
 
             // Idempotent – already cancelled
-            if (booking.PaymentStatus.Equals(BookingStatus.Cancelled, StringComparison.OrdinalIgnoreCase))
+            if (booking.PaymentStatus.Equals(BookingPaymentStatus.Cancelled, StringComparison.OrdinalIgnoreCase))
             {
                 _logger.LogInformation("Booking {BookingId} is already cancelled.", bookingId);
                 return true;
@@ -39,7 +39,7 @@ namespace BookingService.Application.Services
             await _seatRepository.SoftDeleteSeatsByBookingIdAsync(bookingId);
 
             // 2. Update booking status
-            booking.PaymentStatus = BookingStatus.Cancelled;
+            booking.PaymentStatus = BookingPaymentStatus.Cancelled;
             booking.Modified = DateTime.UtcNow;
             await _bookingRepository.UpdateBookingAsync(booking);
 
