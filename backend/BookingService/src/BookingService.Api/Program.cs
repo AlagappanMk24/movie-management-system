@@ -1,6 +1,8 @@
 using BookingService.Api.Extensions;
 using BookingService.Application.Extensions;
 using BookingService.Infrastructure.Extensions;
+using Hangfire;
+using Hangfire.SqlServer;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,10 +23,39 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApiJwtAuthentication(builder.Configuration);
 builder.Services.AddSwaggerDocumentation();
 
+// Hangfire
+builder.Services.AddHangfire(config => config
+    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+    .UseSimpleAssemblyNameTypeSerializer()
+    .UseRecommendedSerializerSettings()
+    .UseSqlServerStorage(
+        builder.Configuration.GetConnectionString("BookingServiceConnection"),
+        new SqlServerStorageOptions
+        {
+            CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
+            SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
+            QueuePollInterval = TimeSpan.Zero,
+            UseRecommendedIsolationLevel = true,
+            DisableGlobalLocks = true
+        }));
+
+builder.Services.AddHangfireServer(options =>
+{
+    options.WorkerCount = 2;   // number of background workers
+    options.Queues = ["default"];
+    options.SchedulePollingInterval = TimeSpan.FromSeconds(5);
+});
+
 var app = builder.Build();
 
 // Enable Serilog HTTP Request Logging
 app.UseSerilogRequestLogging();
+
+// Enable Hangfire dashboard (admin only in prod; open in dev)
+app.UseHangfireDashboard("/hangfire", new DashboardOptions
+{
+    Authorization = []   // TODO: restrict in prod
+});
 
 // Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())

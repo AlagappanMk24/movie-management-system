@@ -180,7 +180,7 @@ BEGIN
     SELECT ISNULL(SUM(SeatCount), 0) AS TotalBookedSeats
     FROM dbo.Bookings
     WHERE ShowId = @ShowId 
-      AND (PaymentStatus = 'Completed' OR PaymentStatus = 'Paid')
+      AND (PaymentStatus = 'Completed' OR PaymentStatus = 'Paid' OR PaymentStatus = 'Pending')
       AND IsDeleted = 0;
 END;
 GO

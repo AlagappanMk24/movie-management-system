@@ -1,5 +1,5 @@
-﻿using EmailService.Api.Consumers;
-using EmailService.Application.Models;
+﻿using EmailService.Application.Models;
+using EmailService.Api.Consumers;
 
 namespace EmailService.Api.Extensions
 {
@@ -12,7 +12,7 @@ namespace EmailService.Api.Extensions
         public static IServiceCollection AddApiServices(this IServiceCollection services, IConfiguration configuration)
         {
             services.Configure<EmailSettings>(configuration.GetSection("EmailSettings"));
-            services.AddHostedService<BookingConfirmedConsumer>();
+            services.AddHostedService<BookingEventsConsumer>();
 
             services.AddControllers();
             services.AddEndpointsApiExplorer();

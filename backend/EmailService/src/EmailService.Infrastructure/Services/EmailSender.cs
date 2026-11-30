@@ -22,7 +22,12 @@ namespace EmailService.Infrastructure.Services
             email.Subject = subject;
 
             var builder = new BodyBuilder { HtmlBody = body };
-            builder.Attachments.Add("Ticket.pdf", pdfBytes, MimeKit.ContentType.Parse("application/pdf"));
+
+            if (pdfBytes != null && pdfBytes.Length > 0)
+            {
+                builder.Attachments.Add("Ticket.pdf", pdfBytes, MimeKit.ContentType.Parse("application/pdf"));
+            }
+
             email.Body = builder.ToMessageBody();
 
             using var smtp = new SmtpClient();

@@ -1,6 +1,6 @@
 ﻿using EmailService.Application.Abstractions.Services;
-using EmailService.Application.DTOs.Responses;
 using Microsoft.Extensions.Configuration;
+using Shared.Contracts.DTOs;
 using System.Net.Http.Json;
 
 namespace EmailService.Infrastructure.Services
@@ -24,11 +24,18 @@ namespace EmailService.Infrastructure.Services
         /// <inheritdoc />
         public async Task<string> GetUserEmailAsync(Guid userId)
         {
+            var user = await GetUserAsync(userId);
+            return user.Email;
+        }
+
+        /// <inheritdoc />
+        public async Task<UserDto> GetUserAsync(Guid userId)
+        {
             var baseUrl = _configuration["MicroServiceUrls:UserService"];
             var url = $"{baseUrl}/api/user/{userId}";
 
             var user = await _httpClient.GetFromJsonAsync<UserDto>(url);
-            return user?.Email ?? throw new InvalidOperationException($"User email not found for ID {userId}");
+            return user ?? throw new InvalidOperationException($"User not found for ID {userId}");
         }
     }
 }

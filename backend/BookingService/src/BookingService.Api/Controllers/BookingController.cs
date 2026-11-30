@@ -1,11 +1,13 @@
 ﻿using BookingService.Application.Abstractions.Documents;
 using BookingService.Application.Abstractions.Services;
 using BookingService.Application.DTOs.Analytics;
+using BookingService.Application.DTOs.Excel;
 using BookingService.Application.DTOs.Requests;
 using BookingService.Application.DTOs.Responses;
 using BookingService.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Shared.Contracts.Common;
 using System.Security.Claims;
 
@@ -396,18 +398,17 @@ namespace BookingService.Api.Controllers
         {
             try
             {
-                var bookingId = await _bookingService.CreateBookingWithSeatsAsync(request);
-
-                return StatusCode(StatusCodes.Status201Created, new
+                var bookingResponse = await _bookingService.CreateBookingWithSeatsAsync(request);
+                return StatusCode(StatusCodes.Status201Created, new ApiResponse<BookingResponse>
                 {
-                    success = true,
-                    message = "Booking created successfully with seats.",
-                    data = new { bookingId }
+                    Success = true,
+                    Message = "Booking created successfully with seats.",
+                    Data = bookingResponse
                 });
             }
-            catch (InvalidOperationException ex)
+            catch (InvalidOperationException ex) // Business validation (Seat booked, locked, etc.)
             {
-                _logger.LogWarning(ex, "Seat reservation conflict during booking creation.");
+                _logger.LogWarning(ex, "Booking validation failed.");
                 return BadRequest(new { success = false, message = ex.Message });
             }
             catch (Exception ex)
@@ -439,7 +440,7 @@ namespace BookingService.Api.Controllers
         {
             try
             {
-                await _bookingService.BulkBookSeatsAsync(
+                var updatedBooking = await _bookingService.BulkBookSeatsAsync(
                     request.BookingId,
                     request.ShowId,
                     request.SeatNos
@@ -448,7 +449,8 @@ namespace BookingService.Api.Controllers
                 return Ok(new
                 {
                     success = true,
-                    message = "Seats booked successfully using TVP."
+                    message = "Seats booked successfully using TVP.",
+                    Data = updatedBooking
                 });
             }
             catch (InvalidOperationException ex)
@@ -487,22 +489,23 @@ namespace BookingService.Api.Controllers
             {
                 return BadRequest(new { success = false, message = "No file uploaded or file is empty." });
             }
-
+            if (!Path.GetExtension(file.FileName).Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+            {
+                return BadRequest(new { success = false, message = "Only .xlsx files are allowed." });
+            }
             try
             {
                 using var stream = file.OpenReadStream();
-                await _bookingExcelService.UploadAndBulkInsertSeatsAsync(stream);
+                var result = await _bookingExcelService.UploadAndBulkInsertSeatsAsync(stream);
 
-                return Ok(new
+                return Ok(new ApiResponse<ExcelUploadResultDto>
                 {
-                    success = true,
-                    message = "Seats booked successfully from Excel file."
+                    Success = result.FailedSeats == 0,
+                    Message = result.FailedSeats == 0
+                        ? "All seats booked successfully."
+                        : $"{result.SuccessfulSeats} seats booked, {result.FailedSeats} failed.",
+                    Data = result
                 });
-            }
-            catch (InvalidOperationException ex)
-            {
-                _logger.LogWarning(ex, "Validation error while processing uploaded Excel file.");
-                return BadRequest(new { success = false, message = ex.Message });
             }
             catch (Exception ex)
             {
@@ -559,11 +562,12 @@ namespace BookingService.Api.Controllers
 
         #region Update Booking Status
         /// <summary>
-        /// Updates the payment or operational status of a booking.
+        /// Updates the payment or operational status of a booking. (Admin only)
         /// </summary>
         /// <param name="id">The booking identifier.</param>
-        /// <param name="paymentStatus">The new status string (e.g., Completed, Cancelled, Pending).</param>
-        /// <response code="200">Returns true if update succeeded.</response>
+        /// <param name="request">The new status and optional reason.</param>
+        /// <response code="200">Returns the updated booking details.</response>
+        /// <response code="400">Returned if the status is invalid or transition is not allowed.</response>
         /// <response code="404">Returned if the booking was not found.</response>
         /// <response code="500">Internal server error.</response>
         [HttpPut("status/{id:guid}")]
@@ -574,17 +578,23 @@ namespace BookingService.Api.Controllers
         {
             try
             {
-                var result = await _bookingService.UpdateBookingStatusAsync(id, request.PaymentStatus);
-                if (!result)
-                {
-                    return NotFound(new { success = false, message = $"Booking with ID {id} not found." });
-                }
+                var updated = await _bookingService.UpdateBookingStatusAsync(id, request.PaymentStatus, request.Reason);
 
-                return Ok(new
+                return Ok(new ApiResponse<BookingResponse>
                 {
-                    success = true,
-                    message = "Booking status updated successfully."
+                    Success = true,
+                    Message = $"Booking status updated to '{request.PaymentStatus}' successfully.",
+                    Data = updated
                 });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { success = false, message = ex.Message });
+            }
+            catch (InvalidOperationException ex)   // validation / transition rule failure
+            {
+                _logger.LogWarning(ex, "Invalid status update for booking {BookingId}.", id);
+                return BadRequest(new { success = false, message = ex.Message });
             }
             catch (Exception ex)
             {

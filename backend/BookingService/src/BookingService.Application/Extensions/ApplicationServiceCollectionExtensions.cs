@@ -17,6 +17,7 @@ namespace BookingService.Application.Extensions
         {
             services.AddScoped<IBookingService, Services.BookingService>();
             services.AddScoped<IBookingAnalyticsService, BookingAnalyticsService>();
+            services.AddScoped<IBookingCancellationService, BookingCancellationService>();
             services.AddValidatorsFromAssembly(typeof(ApplicationServiceCollectionExtensions).Assembly);
 
             return services;

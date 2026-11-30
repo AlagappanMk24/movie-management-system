@@ -1,18 +1,21 @@
 ﻿using BookingService.Application.Abstractions.Caching;
 using BookingService.Application.Abstractions.Documents;
+using BookingService.Application.Abstractions.Jobs;
+using BookingService.Application.Abstractions.Messaging;
 using BookingService.Application.Abstractions.Persistence;
+using BookingService.Application.Abstractions.Services;
 using BookingService.Infrastructure.Caching;
 using BookingService.Infrastructure.Documents;
+using BookingService.Infrastructure.Jobs;
 using BookingService.Infrastructure.Messaging;
 using BookingService.Infrastructure.Persistence.Context;
+using BookingService.Infrastructure.Persistence.Repositories;
 using BookingService.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using QuestPDF.Infrastructure;
-using BookingService.Application.Abstractions.Messaging;
-using BookingService.Application.Abstractions.Services;
-using BookingService.Infrastructure.Persistence.Repositories;
+using StackExchange.Redis;
 
 namespace BookingService.Infrastructure.Extensions
 {
@@ -35,11 +38,20 @@ namespace BookingService.Infrastructure.Extensions
             services.AddScoped<DapperContext>();
 
             // Redis Distributed Cache Setup
-            var redisConnection = configuration.GetConnectionString("RedisURL");
+            var redisConnection = configuration.GetConnectionString("RedisURL")
+                ?? throw new InvalidOperationException("RedisURL is missing.");
+
             services.AddStackExchangeRedisCache(options =>
             {
                 options.Configuration = redisConnection;
                 options.InstanceName = "BookingServiceInstance";
+            });
+
+            services.AddSingleton<IConnectionMultiplexer>(sp =>
+            {
+                var config = ConfigurationOptions.Parse(redisConnection);
+                config.AbortOnConnectFail = false;
+                return ConnectionMultiplexer.Connect(config);
             });
 
             // Repositories & Gateways
@@ -57,6 +69,9 @@ namespace BookingService.Infrastructure.Extensions
             // Messaging (RabbitMQ Singleton)
             services.AddSingleton<IMessageBusClient, MessageBusClient>();
             services.AddHostedService<RabbitMqTopologyInitializer>();
+
+            // Register the job service
+            services.AddScoped<IBookingExpiryJob, BookingExpiryJob>();
 
             return services;
         }

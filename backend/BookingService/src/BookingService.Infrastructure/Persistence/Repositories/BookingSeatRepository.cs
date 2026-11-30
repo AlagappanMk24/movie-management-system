@@ -112,8 +112,8 @@ namespace BookingService.Infrastructure.Persistence.Repositories
             using var conn = _context.CreateConnection();
             await conn.ExecuteAsync(
                 @"UPDATE dbo.BookingSeats 
-          SET IsDeleted = 1, Modified = SYSUTCDATETIME() 
-          WHERE BookingId = @BookingId AND IsDeleted = 0",
+                  SET IsDeleted = 1, Modified = SYSUTCDATETIME() 
+                  WHERE BookingId = @BookingId AND IsDeleted = 0",
                 new { BookingId = bookingId });
         }
     }

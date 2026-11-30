@@ -1,7 +1,6 @@
 ﻿using BookingService.Application.DTOs.Analytics;
 using BookingService.Application.DTOs.Requests;
 using BookingService.Application.DTOs.Responses;
-using BookingService.Domain.Entities;
 
 namespace BookingService.Application.Abstractions.Services
 {
@@ -53,12 +52,12 @@ namespace BookingService.Application.Abstractions.Services
         /// <summary>
         /// Creates a complete booking with seat allocations transactionally.
         /// </summary>
-        Task<Guid> CreateBookingWithSeatsAsync(CreateBookingWithSeatsRequest request);
+        Task<BookingResponse> CreateBookingWithSeatsAsync(CreateBookingWithSeatsRequest request);
 
         /// <summary>
         /// Bulk books and locks multiple seats for a show.
         /// </summary>
-        Task BulkBookSeatsAsync(Guid bookingId, Guid showId, List<string> seatNos);
+        Task<BookingResponse> BulkBookSeatsAsync(Guid bookingId, Guid showId, List<string> seatNos);
 
         /// <summary>
         /// Cancels an existing booking by identifier.
@@ -68,7 +67,7 @@ namespace BookingService.Application.Abstractions.Services
         /// <summary>
         /// Updates the status of a booking.
         /// </summary>
-        Task<bool> UpdateBookingStatusAsync(Guid bookingId, string status);
+        Task<BookingResponse> UpdateBookingStatusAsync(Guid bookingId, string status, string? reason = null);
 
         /// <summary>
         /// Calculates box-office collection revenue grouped by movie title.

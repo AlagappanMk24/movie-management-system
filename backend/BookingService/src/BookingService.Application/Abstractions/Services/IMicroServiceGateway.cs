@@ -1,4 +1,5 @@
 ﻿using BookingService.Application.DTOs.Responses;
+using Shared.Contracts.DTOs;
 
 namespace BookingService.Application.Abstractions.Services
 {

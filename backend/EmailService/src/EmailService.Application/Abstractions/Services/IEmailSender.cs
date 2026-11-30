@@ -6,6 +6,6 @@
     public interface IEmailSender
     {
         /// <summary>Sends an email containing HTML body and optional PDF attachments.</summary>
-        Task SendAsync(string to, string subject, string body, byte[] pdfBytes);
+        Task SendAsync(string to, string subject, string body, byte[]? pdfBytes = null);
     }
 }

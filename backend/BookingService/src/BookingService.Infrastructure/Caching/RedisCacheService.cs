@@ -1,13 +1,15 @@
 ﻿using BookingService.Application.Abstractions.Caching;
 using Microsoft.Extensions.Caching.Distributed;
+using StackExchange.Redis;
 using System.Text.Json;
 
 namespace BookingService.Infrastructure.Caching
 {
     /// <inheritdoc />
-    public class RedisCacheService(IDistributedCache cache) : ICacheService
+    public class RedisCacheService(IDistributedCache cache, IConnectionMultiplexer redis) : ICacheService
     {
         private readonly IDistributedCache _cache = cache;
+        private readonly IConnectionMultiplexer _redis = redis;
 
         /// <inheritdoc />
         public async Task<T?> GetOrSetAsync<T>(string key, Func<Task<T>> factory, TimeSpan expiration)
@@ -22,6 +24,7 @@ namespace BookingService.Infrastructure.Caching
             if (data != null)
             {
                 var options = new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = expiration };
+
                 await _cache.SetStringAsync(key, JsonSerializer.Serialize(data), options);
             }
 
@@ -31,18 +34,19 @@ namespace BookingService.Infrastructure.Caching
         /// <inheritdoc />
         public async Task<bool> TryLockSeatAsync(Guid showId, string seatNo, TimeSpan expiration)
         {
+            var db = _redis.GetDatabase();
             string lockKey = $"lock_show_{showId}_seat_{seatNo}";
-            if (await _cache.GetStringAsync(lockKey) != null)
-            {
-                return false;
-            }
 
-            var options = new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = expiration };
-            await _cache.SetStringAsync(lockKey, "locked", options);
-            return true;
+            // StringSetAsync with When.NotExists is a single ATOMIC operation in Redis.
+            // It returns true only if the key was successfully set (i.e., it didn't exist).
+            return await db.StringSetAsync(lockKey, "locked", expiration, When.NotExists);
         }
 
+        /// <inheritdoc />
         public async Task ReleaseSeatLockAsync(Guid showId, string seatNo)
-            => await _cache.RemoveAsync($"lock_show_{showId}_seat_{seatNo}");
+        {
+            var db = _redis.GetDatabase();
+            await db.KeyDeleteAsync($"lock_show_{showId}_seat_{seatNo}");
+        }
     }
 }

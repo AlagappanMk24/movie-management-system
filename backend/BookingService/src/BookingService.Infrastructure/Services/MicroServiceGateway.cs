@@ -3,6 +3,7 @@ using BookingService.Application.DTOs.Responses;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Shared.Contracts.Common;
+using Shared.Contracts.DTOs;
 using System.Net.Http.Json;
 using System.Text.Json;
 

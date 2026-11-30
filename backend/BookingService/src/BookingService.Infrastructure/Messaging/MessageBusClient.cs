@@ -8,8 +8,9 @@ using System.Text.Json;
 
 namespace BookingService.Infrastructure.Messaging
 {
-    /// <summary>
+/// <summary>
     /// RabbitMQ publisher. Registered as SINGLETON in DI.
+    /// Handles publishing of integration events to the "trigger" fanout exchange.
     /// </summary>
     public sealed class MessageBusClient(IConfiguration configuration, ILogger<MessageBusClient> logger) : IMessageBusClient, IAsyncDisposable
     {
@@ -94,6 +95,89 @@ namespace BookingService.Infrastructure.Messaging
                 bookingConfirmed.BookingId, bookingConfirmed.SeatCount, bookingConfirmed.Title);
         }
 
+        /// <inheritdoc />
+        public async Task PublishSeatsAddedToBookingAsync(SeatsAddedToBooking seatsAdded)
+        {
+            var channel = await GetChannelAsync();
+
+            var message = JsonSerializer.Serialize(seatsAdded);
+            var body = Encoding.UTF8.GetBytes(message);
+
+            var props = new BasicProperties
+            {
+                Persistent = true,
+                ContentType = "application/json",
+                MessageId = seatsAdded.BookingId.ToString(),
+                Timestamp = new AmqpTimestamp(DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+            };
+
+            await channel.BasicPublishAsync(
+                exchange: ExchangeName,
+                routingKey: string.Empty,
+                mandatory: false,
+                basicProperties: props,
+                body: body);
+
+            _logger.LogInformation(
+                "Published SeatsAddedToBooking event. BookingId={BookingId}, NewSeats={SeatCount}",
+                seatsAdded.BookingId, seatsAdded.AddedSeats.Count);
+        }
+
+        /// <inheritdoc />
+        public async Task PublishBookingCancelledAsync(BookingCancelled bookingCancelled)
+        {
+            var channel = await GetChannelAsync();
+
+            var message = JsonSerializer.Serialize(bookingCancelled);
+            var body = Encoding.UTF8.GetBytes(message);
+
+            var props = new BasicProperties
+            {
+                Persistent = true,
+                ContentType = "application/json",
+                MessageId = bookingCancelled.BookingId.ToString(),
+                Timestamp = new AmqpTimestamp(DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+            };
+
+            await channel.BasicPublishAsync(
+                exchange: ExchangeName,
+                routingKey: string.Empty,
+                mandatory: false,
+                basicProperties: props,
+                body: body);
+
+            _logger.LogInformation(
+                "Published BookingCancelled event. BookingId={BookingId}, Seats={SeatCount}",
+                bookingCancelled.BookingId, bookingCancelled.CancelledSeatCount);
+        }
+
+        /// <inheritdoc />
+        public async Task PublishBookingStatusChangedAsync(BookingStatusChanged statusChanged)
+        {
+            var channel = await GetChannelAsync();
+
+            var message = JsonSerializer.Serialize(statusChanged);
+            var body = Encoding.UTF8.GetBytes(message);
+
+            var props = new BasicProperties
+            {
+                Persistent = true,
+                ContentType = "application/json",
+                MessageId = statusChanged.BookingId.ToString(),
+                Timestamp = new AmqpTimestamp(DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+            };
+
+            await channel.BasicPublishAsync(
+                exchange: ExchangeName,
+                routingKey: string.Empty,
+                mandatory: false,
+                basicProperties: props,
+                body: body);
+
+            _logger.LogInformation(
+                "Published BookingStatusChanged event. BookingId={BookingId}, {OldStatus} → {NewStatus}",
+                statusChanged.BookingId, statusChanged.OldStatus, statusChanged.NewStatus);
+        }
         public async ValueTask DisposeAsync()
         {
             try
