@@ -1,4 +1,5 @@
 ﻿using UserService.Application.DTOs;
+using UserService.Application.DTOs.Responses;
 using UserService.Domain.Entities;
 
 namespace UserService.Application.Abstractions
@@ -8,10 +9,10 @@ namespace UserService.Application.Abstractions
     /// </summary>
     public interface IAuthService
     {
-        /// <summary>Validates user login credentials.</summary>
         Task<User?> ValidateUserAsync(string email, string password);
-
-        /// <summary>Registers a new user.</summary>
-        Task<User?> RegisterUserAsync(RegisterUserDto user);
+        Task<UserAuthResponse> RegisterUserAsync(RegisterUserDto request);
+        Task<AuthResponse> LoginAsync(LoginUserDto request, string? ipAddress);   
+        Task<AuthResponse> RefreshTokenAsync(string refreshToken, string? ipAddress);  
+        Task RevokeTokenAsync(string refreshToken);
     }
 }

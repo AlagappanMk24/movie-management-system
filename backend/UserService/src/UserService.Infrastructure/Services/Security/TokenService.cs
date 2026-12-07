@@ -2,20 +2,13 @@
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using UserService.Application.Abstractions;
 using UserService.Domain.Entities;
 
 namespace UserService.Infrastructure.Services.Security;
 
-/// <summary>
-/// Handles cryptographic generation of JSON Web Tokens.
-/// </summary>
-/// <remarks>
-/// <b>Patterns Used:</b> Options Pattern (via IConfiguration) + Cryptographic Signing.<br/>
-/// <b>Purpose:</b> Creates secure, claims-based authentication tokens for API consumers.<br/>
-/// <b>Why It Is Used:</b> Encapsulates security algorithms, secret keys, and expiration policies safely within the infrastructure layer.
-/// </remarks>
 public class TokenService(IConfiguration configuration) : ITokenService
 {
     private readonly IConfiguration _configuration = configuration;
@@ -37,14 +30,25 @@ public class TokenService(IConfiguration configuration) : ITokenService
 
         var claims = new[]
         {
-            new Claim(JwtRegisteredClaimNames.Sub, user.UserName ?? string.Empty),
+            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
             new Claim(ClaimTypes.Role, user.Role ?? "User"),
-            new Claim("UserId", user.Id.ToString()),
+            new Claim(ClaimTypes.Name, user.UserName),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
+        var keyBytes = Encoding.UTF8.GetBytes(secretKey);
+
+        // HS256 requires a key of at least 256 bits.
+        if (keyBytes.Length < 32)
+        {
+            throw new InvalidOperationException(
+                "JWT Secret Key must contain at least 32 bytes for HS256.");
+        }
+
+        var key = new SymmetricSecurityKey(keyBytes);
+
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var token = new JwtSecurityToken(
@@ -56,5 +60,16 @@ public class TokenService(IConfiguration configuration) : ITokenService
         );
 
         return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    /// <summary>
+    /// Cryptographically secure random refresh token (64 bytes → base64).
+    /// </summary>
+    public string GenerateRefreshToken()
+    {
+        var randomBytes = new byte[64];
+        using var rng = RandomNumberGenerator.Create();
+        rng.GetBytes(randomBytes);
+        return Convert.ToBase64String(randomBytes);
     }
 }

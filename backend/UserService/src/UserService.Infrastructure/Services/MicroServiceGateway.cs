@@ -1,5 +1,7 @@
 ﻿using Microsoft.Extensions.Configuration;
+using Shared.Contracts.Common;
 using System.Net.Http.Json;
+using System.Text.Json;
 using UserService.Application.Abstractions;
 
 namespace UserService.Infrastructure.Services
@@ -31,8 +33,14 @@ namespace UserService.Infrastructure.Services
             if (!response.IsSuccessStatusCode)
                 return false;
 
-            var bookings = await response.Content.ReadFromJsonAsync<List<object>>();
-            return bookings != null && bookings.Count > 0;
+            var options = new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            };
+
+            var payload = await response.Content.ReadFromJsonAsync<ApiResponse<List<object>>>(options);
+
+            return payload?.Success == true && payload.Data is { Count: > 0 };
         }
     }
 }

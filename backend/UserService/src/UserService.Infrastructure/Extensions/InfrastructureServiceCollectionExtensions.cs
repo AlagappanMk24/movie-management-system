@@ -29,6 +29,7 @@ namespace UserService.Infrastructure.Extensions
             services.AddScoped<DapperContext>();
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<IUserRepository, UserRepository>();
+            services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
             services.AddHttpClient<IMicroServiceGateway, MicroServiceGateway>();
 

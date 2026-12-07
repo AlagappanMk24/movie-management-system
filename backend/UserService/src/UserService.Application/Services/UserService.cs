@@ -1,6 +1,10 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using Shared.Contracts.Exceptions;
 using UserService.Application.Abstractions;
 using UserService.Application.Abstractions.Persistence;
+using UserService.Application.DTOs.Mapping;
+using UserService.Application.DTOs.Requests;
+using UserService.Application.DTOs.Responses;
 using UserService.Domain.Entities;
 
 namespace UserService.Application.Services
@@ -16,100 +20,101 @@ namespace UserService.Application.Services
         private readonly PasswordHasher<User> _passwordHasher = new();
         #endregion
 
-        /// <summary>
-        /// Retrieves all users.
-        /// </summary>
-        /// <returns>A collection of user entities.</returns>
         #region GetAllUsers
-        public async Task<IEnumerable<User>> GetUserAsync()
+        public async Task<IEnumerable<UserResponse>> GetUsersAsync()
         {
-            return await _userRepository.GetUserAsync();
+            var users = await _userRepository.GetUsersAsync();
+            return users.ToResponses();
         }
         #endregion
 
-        /// <summary>
-        /// Retrieves a user by their unique identifier.
-        /// </summary>
-        /// <param name="id">The user identifier.</param>
-        /// <returns>The user entity.</returns>
+
         #region GetUserById
-        public async Task<User> GetUserByIdAsync(Guid id)
+        public async Task<UserResponse> GetUserByIdAsync(Guid id)
         {
             var user = await _userRepository.GetUserByIdAsync(id);
-            if (user == null)
-                throw new KeyNotFoundException("User not found");
-            return user;
-        }
-        #endregion
-
-        /// <summary>
-        /// Creates a new user.
-        /// </summary>
-        /// <param name="user">The user entity to create.</param>
-        /// <returns>The created user entity.</returns>
-        #region CreateUser
-        public async Task<User> CreateUserAsync(User user)
-        {
-            if (user.Id == Guid.Empty)
+            if (user is null)
             {
-                user.Id = Guid.NewGuid();
+                throw new NotFoundException(
+                    $"User with ID '{id}' was not found.");
             }
-            user.Password = _passwordHasher.HashPassword(user, user.Password);
-
-            user.Role = string.IsNullOrEmpty(user.Role) ? "User" : user.Role;
-            user.Created = DateTime.UtcNow;
-            user.Modified = DateTime.UtcNow;
-            user.IsDeleted = false;
-
-            return await _userRepository.CreateUserAsync(user);
+            return user.ToResponse();
         }
         #endregion
 
-        /// <summary>
-        /// Updates an existing user's details.
-        /// </summary>
-        /// <param name="id">The user identifier.</param>
-        /// <param name="user">The updated user data.</param>
-        /// <returns>True if the update is successful.</returns>
+        #region CreateUser
+        public async Task<UserResponse> CreateUserAsync(CreateUserRequest request)
+        {
+            var existing = await _userRepository.GetByEmailAsync(request.Email);
+            if (existing != null)
+                throw new ConflictException("A user with this email already exists.");
+
+            var user = new User
+            {
+                Id = Guid.NewGuid(),
+                UserName = request.UserName,
+                Email = request.Email,
+                PhoneNumber = request.PhoneNumber,
+                Role = string.IsNullOrWhiteSpace(request.Role) ? "User" : request.Role,
+                Created = DateTime.UtcNow,
+                Modified = DateTime.UtcNow,
+                IsDeleted = false
+            };
+
+            user.Password = _passwordHasher.HashPassword(user, request.Password);
+
+            await _userRepository.CreateUserAsync(user);
+            return user.ToResponse();
+        }
+        #endregion
+
         #region UpdateUser
-        public async Task<bool> UpdateUserAsync(Guid id, User user)
+        public async Task<UserResponse> UpdateUserAsync(Guid id, UpdateUserRequest request)
         {
             var existingUser = await _userRepository.GetUserByIdAsync(id);
             if (existingUser == null)
                 throw new KeyNotFoundException("User not found");
 
-            existingUser.PhoneNumber = user.PhoneNumber;
-            existingUser.UserName = user.UserName;
-            existingUser.Email = user.Email;
+            existingUser.UserName = request.UserName;
+            existingUser.Email = request.Email;
+            existingUser.PhoneNumber = request.PhoneNumber;
 
-            // Update password only if a new one is provided
-            if (!string.IsNullOrEmpty(user.Password))
-            {
-                existingUser.Password = _passwordHasher.HashPassword(existingUser, user.Password);
-            }
+            if (!string.IsNullOrEmpty(request.Password))
+                existingUser.Password = _passwordHasher.HashPassword(existingUser, request.Password);
 
             existingUser.Modified = DateTime.UtcNow;
-            return await _userRepository.UpdateUserAsync(existingUser);
+
+            var previousEmail = existingUser.Email;
+
+            var updated = await _userRepository.UpdateUserAsync(existingUser, previousEmail);
+
+            if (!updated)
+            {
+                throw new ConflictException(
+                    "The user could not be updated. Please refresh and try again.");
+            }
+
+            return existingUser.ToResponse();
         }
         #endregion
 
-        /// <summary>
-        /// Deletes a user by their identifier if they have no active bookings.
-        /// </summary>
-        /// <param name="id">The user identifier.</param>
-        /// <returns>True if deletion is successful.</returns>
         #region DeleteUser
         public async Task<bool> DeleteUserAsync(Guid id)
         {
             var existingUser = await _userRepository.GetUserByIdAsync(id);
-            if (existingUser == null)
-                throw new KeyNotFoundException("User not found");
+            if (existingUser is null)
+            {
+                throw new NotFoundException($"User with ID '{id}' was not found.");
+            }
 
             var hasBookings = await _gateway.HasBooking(id);
             if (hasBookings)
-                throw new InvalidOperationException("Cannot delete user with existing bookings");
+                throw new ConflictException("Cannot delete this user because existing bookings are associated with the account.");
 
-            return await _userRepository.DeleteUserAsync(id);
+            var deleted = await _userRepository.DeleteUserAsync(id, existingUser.Email);
+            if (!deleted)
+                throw new NotFoundException($"User with ID '{id}' was not found.");
+            return true;
         }
         #endregion
     }

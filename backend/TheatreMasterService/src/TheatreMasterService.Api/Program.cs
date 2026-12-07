@@ -1,3 +1,4 @@
+using Shared.Infrastructure.Extensions;
 using TheatreMasterService.Api.Extensions;
 using TheatreMasterService.Application.Extensions;
 using TheatreMasterService.Infrastructure.Extensions;
@@ -11,7 +12,11 @@ builder.Services.AddSwaggerDocumentation();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+builder.Services.AddSharedExceptionHandling();
+
 var app = builder.Build();
+
+app.UseSharedExceptionHandling();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

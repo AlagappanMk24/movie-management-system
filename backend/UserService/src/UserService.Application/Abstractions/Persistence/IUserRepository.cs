@@ -8,7 +8,7 @@ namespace UserService.Application.Abstractions.Persistence
     public interface IUserRepository
     {
         /// <summary>Retrieves all users.</summary>
-        Task<IEnumerable<User>> GetUserAsync();
+        Task<IEnumerable<User>> GetUsersAsync();
 
         /// <summary>Retrieves a user by ID.</summary>
         Task<User> GetUserByIdAsync(Guid id);
@@ -17,10 +17,10 @@ namespace UserService.Application.Abstractions.Persistence
         Task<User> CreateUserAsync(User user);
 
         /// <summary>Updates an existing user.</summary>
-        Task<bool> UpdateUserAsync(User user);
+        Task<bool> UpdateUserAsync(User user, string? previousEmail = null);
 
         /// <summary>Deletes a user by ID.</summary>
-        Task<bool> DeleteUserAsync(Guid id);
+        Task<bool> DeleteUserAsync(Guid id, string? email = null);
 
         /// <summary>Retrieves a user by email address.</summary>
         Task<User?> GetByEmailAsync(string email);

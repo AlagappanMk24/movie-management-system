@@ -19,8 +19,8 @@ namespace BookingService.Infrastructure.Migrations
                     UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     ShowId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     SeatCount = table.Column<int>(type: "int", nullable: false),
-                    PaymentMethod = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    PaymentStatus = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    PaymentMethod = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    PaymentStatus = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     TotalAmount = table.Column<int>(type: "int", nullable: false),
                     Created = table.Column<DateTime>(type: "datetime2", nullable: false),
                     Modified = table.Column<DateTime>(type: "datetime2", nullable: false),
@@ -56,14 +56,26 @@ namespace BookingService.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "IX_Bookings_ShowId",
+                table: "Bookings",
+                column: "ShowId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Bookings_UserId",
+                table: "Bookings",
+                column: "UserId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_BookingSeats_BookingId",
                 table: "BookingSeats",
                 column: "BookingId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_BookingSeats_ShowId_SeatNo",
+                name: "UQ_BookingSeats_Show_Seat_Active",
                 table: "BookingSeats",
-                columns: new[] { "ShowId", "SeatNo" });
+                columns: new[] { "ShowId", "SeatNo" },
+                unique: true,
+                filter: "[IsDeleted] = 0");
         }
 
         /// <inheritdoc />

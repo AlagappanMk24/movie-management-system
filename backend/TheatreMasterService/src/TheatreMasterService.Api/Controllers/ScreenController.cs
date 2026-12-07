@@ -25,26 +25,14 @@ namespace TheatreMasterService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetScreens()
         {
-            try
+            var screens = await _service.GetScreensAsync();
+
+            return Ok(new
             {
-                var screens = await _service.GetScreensAsync();
-                return Ok(new
-                {
-                    success = true,
-                    message = "Screens retrieved successfully.",
-                    data = screens
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "An error occurred while retrieving all screens.");
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while retrieving screens.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Screens retrieved successfully.",
+                data = screens
+            });
         }
         #endregion
 
@@ -61,6 +49,7 @@ namespace TheatreMasterService.Api.Controllers
             try
             {
                 var screen = await _service.GetScreenByIdAsync(id);
+
                 if (screen == null)
                 {
                     return NotFound(new { success = false, message = $"Screen with ID {id} was not found or its parent theatre is unavailable." });
@@ -98,36 +87,14 @@ namespace TheatreMasterService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> AddScreen([FromBody] ScreenCreateUpdateDto dto)
         {
-            try
-            {
-                if (!ModelState.IsValid)
-                {
-                    return BadRequest(new { success = false, message = "Validation failed.", errors = ModelState });
-                }
+            var createdScreen = await _service.CreateScreenAsync(dto);
 
-                var createdScreen = await _service.CreateScreenAsync(dto);
-                return CreatedAtAction(nameof(GetScreenById), new { id = createdScreen.Id }, new
-                {
-                    success = true,
-                    message = "Screen created successfully.",
-                    data = createdScreen
-                });
-            }
-            catch (InvalidOperationException ex)
+            return CreatedAtAction(nameof(GetScreenById), new { id = createdScreen.Id }, new
             {
-                _logger.LogWarning(ex, "Invalid theatre reference {TheatreId} while creating screen.", dto.TheatreId);
-                return BadRequest(new { success = false, message = ex.Message });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "An error occurred while creating a new screen.");
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while creating the screen.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Screen created successfully.",
+                data = createdScreen
+            });
         }
         #endregion
 
@@ -144,41 +111,18 @@ namespace TheatreMasterService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> UpdateScreen(Guid id, [FromBody] ScreenCreateUpdateDto dto)
         {
-            try
+            var updatedScreen = await _service.UpdateScreenAsync(id, dto);
+            if (updatedScreen == null)
             {
-                if (!ModelState.IsValid)
-                {
-                    return BadRequest(new { success = false, message = "Validation failed.", errors = ModelState });
-                }
+                return NotFound(new { success = false, message = $"Screen with ID {id} was not found for update." });
+            }
 
-                var updatedScreen = await _service.UpdateScreenAsync(id, dto);
-                if (updatedScreen == null)
-                {
-                    return NotFound(new { success = false, message = $"Screen with ID {id} was not found for update." });
-                }
-
-                return Ok(new
-                {
-                    success = true,
-                    message = "Screen updated successfully.",
-                    data = updatedScreen
-                });
-            }
-            catch (InvalidOperationException ex)
+            return Ok(new
             {
-                _logger.LogWarning(ex, "Invalid theatre reference {TheatreId} while updating screen.", dto.TheatreId);
-                return BadRequest(new { success = false, message = ex.Message });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "An error occurred while updating screen with ID {ScreenId}.", id);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while updating the screen.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Screen updated successfully.",
+                data = updatedScreen
+            });
         }
         #endregion
 
@@ -194,30 +138,17 @@ namespace TheatreMasterService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> DeleteScreen(Guid id)
         {
-            try
+            var result = await _service.DeleteScreenAsync(id);
+            if (!result)
             {
-                var result = await _service.DeleteScreenAsync(id);
-                if (!result)
-                {
-                    return NotFound(new { success = false, message = $"Screen with ID {id} was not found for deletion." });
-                }
+                return NotFound(new { success = false, message = $"Screen with ID {id} was not found for deletion." });
+            }
 
-                return Ok(new
-                {
-                    success = true,
-                    message = "Screen deleted successfully."
-                });
-            }
-            catch (Exception ex)
+            return Ok(new
             {
-                _logger.LogError(ex, "An error occurred while deleting screen with ID {ScreenId}.", id);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while deleting the screen.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Screen deleted successfully."
+            });
         }
         #endregion
     }

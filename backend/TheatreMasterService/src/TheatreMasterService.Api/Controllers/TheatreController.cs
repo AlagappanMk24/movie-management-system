@@ -25,26 +25,13 @@ namespace TheatreMasterService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetTheatre()
         {
-            try
+            var theatres = await _theatreservice.GetTheatresAsync();
+            return Ok(new
             {
-                var theatres = await _theatreservice.GetTheatresAsync();
-                return Ok(new
-                {
-                    success = true,
-                    message = "Theatres retrieved successfully.",
-                    data = theatres
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "An error occurred while retrieving all theatres.");
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while retrieving theatres.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Theatres retrieved successfully.",
+                data = theatres
+            });
         }
 
         /// <summary>
@@ -58,31 +45,18 @@ namespace TheatreMasterService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetTheatreById(Guid id)
         {
-            try
+            var theatre = await _theatreservice.GetTheatreByIdAsync(id);
+            if (theatre == null)
             {
-                var theatre = await _theatreservice.GetTheatreByIdAsync(id);
-                if (theatre == null)
-                {
-                    return NotFound(new { success = false, message = $"Theatre with ID {id} was not found." });
-                }
+                return NotFound(new { success = false, message = $"Theatre with ID {id} was not found." });
+            }
 
-                return Ok(new
-                {
-                    success = true,
-                    message = "Theatre retrieved successfully.",
-                    data = theatre
-                });
-            }
-            catch (Exception ex)
+            return Ok(new
             {
-                _logger.LogError(ex, "An error occurred while retrieving theatre with ID {TheatreId}.", id);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while retrieving the theatre.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Theatre retrieved successfully.",
+                data = theatre
+            });
         }
 
         /// <summary>
@@ -98,31 +72,14 @@ namespace TheatreMasterService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> AddTheatre([FromBody] TheatreCreateUpdateDto dto)
         {
-            try
-            {
-                if (!ModelState.IsValid)
-                {
-                    return BadRequest(new { success = false, message = "Validation failed.", errors = ModelState });
-                }
+            var createdTheatre = await _theatreservice.CreateTheatreAsync(dto);
 
-                var createdTheatre = await _theatreservice.CreateTheatreAsync(dto);
-                return CreatedAtAction(nameof(GetTheatreById), new { id = createdTheatre.Id }, new
-                {
-                    success = true,
-                    message = "Theatre created successfully.",
-                    data = createdTheatre
-                });
-            }
-            catch (Exception ex)
+            return CreatedAtAction(nameof(GetTheatreById), new { id = createdTheatre.Id }, new
             {
-                _logger.LogError(ex, "An error occurred while creating a new theatre.");
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while creating the theatre.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Theatre created successfully.",
+                data = createdTheatre
+            });
         }
 
         /// <summary>
@@ -140,36 +97,19 @@ namespace TheatreMasterService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> UpdateTheatre(Guid id, [FromBody] TheatreCreateUpdateDto dto)
         {
-            try
-            {
-                if (!ModelState.IsValid)
-                {
-                    return BadRequest(new { success = false, message = "Validation failed.", errors = ModelState });
-                }
+            var updatedTheatre = await _theatreservice.UpdateTheatreAsync(id, dto);
 
-                var updatedTheatre = await _theatreservice.UpdateTheatreAsync(id, dto);
-                if (updatedTheatre == null)
-                {
-                    return NotFound(new { success = false, message = $"Theatre with ID {id} was not found for update." });
-                }
-
-                return Ok(new
-                {
-                    success = true,
-                    message = "Theatre updated successfully.",
-                    data = updatedTheatre
-                });
-            }
-            catch (Exception ex)
+            if (updatedTheatre == null)
             {
-                _logger.LogError(ex, "An error occurred while updating theatre with ID {TheatreId}.", id);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while updating the theatre.",
-                    details = ex.Message
-                });
+                return NotFound(new { success = false, message = $"Theatre with ID {id} was not found for update." });
             }
+
+            return Ok(new
+            {
+                success = true,
+                message = "Theatre updated successfully.",
+                data = updatedTheatre
+            });
         }
 
         /// <summary>
@@ -185,30 +125,17 @@ namespace TheatreMasterService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> DeleteTheatre(Guid id)
         {
-            try
+            var result = await _theatreservice.DeleteTheatreAsync(id);
+            if (!result)
             {
-                var result = await _theatreservice.DeleteTheatreAsync(id);
-                if (!result)
-                {
-                    return NotFound(new { success = false, message = $"Theatre with ID {id} was not found for deletion." });
-                }
+                return NotFound(new { success = false, message = $"Theatre with ID {id} was not found for deletion." });
+            }
 
-                return Ok(new
-                {
-                    success = true,
-                    message = "Theatre deleted successfully."
-                });
-            }
-            catch (Exception ex)
+            return Ok(new
             {
-                _logger.LogError(ex, "An error occurred while deleting theatre with ID {TheatreId}.", id);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while deleting the theatre.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Theatre deleted successfully."
+            });
         }
     }
 }

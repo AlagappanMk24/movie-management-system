@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared.Infrastructure\Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\ReviewService.Application\ReviewService.Application.csproj" />
     <ProjectReference Include="..\ReviewService.Infrastructure\ReviewService.Infrastructure.csproj" />
   </ItemGroup>

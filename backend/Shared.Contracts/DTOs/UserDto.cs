@@ -19,5 +19,7 @@
         /// Gets or sets the email address of the user.
         /// </summary>
         public string Email { get; set; } = string.Empty;
+
+        public string? Role { get; set; }
     }
 }

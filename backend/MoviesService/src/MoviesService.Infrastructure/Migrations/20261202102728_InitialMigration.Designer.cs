@@ -12,7 +12,7 @@ using MoviesService.Infrastructure.Persistence.Context;
 namespace MoviesService.Infrastructure.Migrations
 {
     [DbContext(typeof(MoviesDbContext))]
-    [Migration("20261126103051_InitialMigration")]
+    [Migration("20261202102728_InitialMigration")]
     partial class InitialMigration
     {
         /// <inheritdoc />

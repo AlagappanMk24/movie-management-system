@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace BookingService.Infrastructure.Migrations
 {
     [DbContext(typeof(BookingServiceDbContext))]
-    [Migration("20261126130321_Add_Unique_Seat_Per_Show_Constraint")]
-    partial class Add_Unique_Seat_Per_Show_Constraint
+    [Migration("20261202110241_InitialMigration")]
+    partial class InitialMigration
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

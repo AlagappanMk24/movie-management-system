@@ -12,7 +12,7 @@ using TheatreMasterService.Infrastructure.Persistence.Context;
 namespace TheatreMasterService.Infrastructure.Migrations
 {
     [DbContext(typeof(TheatreMasterDbContext))]
-    [Migration("20261126102445_InitialMigration")]
+    [Migration("20261202103413_InitialMigration")]
     partial class InitialMigration
     {
         /// <inheritdoc />

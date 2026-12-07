@@ -29,7 +29,7 @@ BEGIN
            s.Created, s.Modified, s.IsDeleted
     FROM dbo.Screens s
     INNER JOIN dbo.Theatres t ON s.TheatreId = t.Id
-    WHERE s.Id = @Id AND s.IsDeleted = 0 AND t.IsDeleted = 0;
+   cc
 END;
 GO
 

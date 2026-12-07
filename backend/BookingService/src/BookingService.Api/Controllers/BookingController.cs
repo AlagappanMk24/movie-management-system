@@ -48,29 +48,14 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetBookings()
         {
-            try
-            {
-                _logger.LogInformation("GetBookings endpoint called.");
-                var bookings = await _bookingService.GetBookingsAsync();
-                _logger.LogInformation("Successfully retrieved {RecordCount} bookings.", bookings.Count());
+            var bookings = await _bookingService.GetBookingsAsync();
 
-                return Ok(new
-                {
-                    success = true,
-                    message = "Bookings retrieved successfully.",
-                    data = bookings
-                });
-            }
-            catch (Exception ex)
+            return Ok(new
             {
-                _logger.LogError(ex, "An error occurred while retrieving all bookings.");
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while retrieving bookings.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Bookings retrieved successfully.",
+                data = bookings
+            });
         }
         #endregion
 
@@ -89,40 +74,23 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetBookingById(Guid id)
         {
-            try
+            var booking = await _bookingService.GetBookingByIdAsync(id)
+                ?? throw new KeyNotFoundException($"Booking with ID {id} was not found.");
+
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            var isOwner = Guid.TryParse(userIdClaim, out var currentUserId) && booking.UserId == currentUserId;
+
+            if (!isOwner && !User.IsInRole("Admin"))
             {
-                var booking = await _bookingService.GetBookingByIdAsync(id);
-                if (booking == null)
-                {
-                    _logger.LogWarning("Booking with ID {BookingId} not found.", id);
-                    return NotFound(new { message = $"Booking with ID {id} was not found." });
-                }
-
-                var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-                var isOwner = Guid.TryParse(userIdClaim, out var currentUserId) && booking.UserId == currentUserId;
-
-                if (!isOwner && !User.IsInRole("Admin"))
-                {
-                    return Forbid();
-                }
-
-                return Ok(new
-                {
-                    success = true,
-                    message = "Booking retrieved successfully.",
-                    data = booking
-                });
+                return Forbid();
             }
-            catch (Exception ex)
+
+            return Ok(new
             {
-                _logger.LogError(ex, "Error retrieving booking with ID {BookingId}.", id);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while fetching the booking.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Booking retrieved successfully.",
+                data = booking
+            });
         }
         #endregion
 
@@ -138,26 +106,14 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetBookingsByUserId(Guid userId)
         {
-            try
+            var bookings = await _bookingService.GetBookingsByUserIdAsync(userId);
+
+            return Ok(new
             {
-                var bookings = await _bookingService.GetBookingsByUserIdAsync(userId);
-                return Ok(new
-                {
-                    success = true,
-                    message = "User bookings retrieved successfully.",
-                    data = bookings
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error retrieving bookings for user ID {UserId}.", userId);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while retrieving user bookings.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "User bookings retrieved successfully.",
+                data = bookings
+            });
         }
         #endregion
 
@@ -173,26 +129,14 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetBookingsByShow(Guid showId)
         {
-            try
+            var bookings = await _bookingService.GetBookingsByShowIdAsync(showId);
+
+            return Ok(new
             {
-                var bookings = await _bookingService.GetBookingsByShowIdAsync(showId);
-                return Ok(new
-                {
-                    success = true,
-                    message = "Show bookings retrieved successfully.",
-                    data = bookings
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error retrieving bookings for show ID {ShowId}.", showId);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while retrieving show bookings.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Show bookings retrieved successfully.",
+                data = bookings
+            });
         }
         #endregion
 
@@ -208,26 +152,14 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetBookingsByMovie(Guid movieId)
         {
-            try
+            var bookings = await _bookingService.GetBookingsByMovieIdAsync(movieId);
+
+            return Ok(new
             {
-                var bookings = await _bookingService.GetBookingsByMovieIdAsync(movieId); 
-                return Ok(new
-                {
-                    success = true,
-                    message = "Movie bookings retrieved successfully.",
-                    data = bookings
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error retrieving bookings for movie ID {MovieId}.", movieId);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while retrieving movie bookings.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Movie bookings retrieved successfully.",
+                data = bookings
+            });
         }
         #endregion
 
@@ -243,26 +175,14 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetBookedSeatCount(Guid showId)
         {
-            try
+            var count = await _bookingService.GetBookedSeatCountByShowAsync(showId);
+
+            return Ok(new
             {
-                var count = await _bookingService.GetBookedSeatCountByShowAsync(showId);
-                return Ok(new
-                {
-                    success = true,
-                    message = "Seat count retrieved successfully.",
-                    data = new SeatCountResponse { ShowId = showId, BookedSeatCount = count }
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error fetching booked seat count for show ID {ShowId}.", showId);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while getting seat counts.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Seat count retrieved successfully.",
+                data = new SeatCountResponse { ShowId = showId, BookedSeatCount = count }
+            });
         }
         #endregion
 
@@ -278,26 +198,14 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetBookedSeats(Guid bookingId)
         {
-            try
+            var seats = await _bookingService.GetBookedSeatsAsync(bookingId);
+
+            return Ok(new
             {
-                var seats = await _bookingService.GetBookedSeatsAsync(bookingId);
-                return Ok(new
-                {
-                    success = true,
-                    message = "Booked seats retrieved successfully.",
-                    data = seats
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error retrieving seats for booking ID {BookingId}.", bookingId);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while retrieving booked seats.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Booked seats retrieved successfully.",
+                data = seats
+            });
         }
         #endregion
 
@@ -312,26 +220,14 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetMovieWiseCollection()
         {
-            try
+            var collection = await _bookingService.GetMovieWiseCollectionAsync();
+
+            return Ok(new
             {
-                var collection = await _bookingService.GetMovieWiseCollectionAsync();
-                return Ok(new
-                {
-                    success = true,
-                    message = "Movie collection analytics retrieved successfully.",
-                    data = collection
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error calculating movie-wise collection.");
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while calculating collections.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Movie collection analytics retrieved successfully.",
+                data = collection
+            });
         }
         #endregion
 
@@ -349,37 +245,15 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> CreateBooking([FromBody] CreateBookingRequest request)
         {
-            try
-            {
-                if (!ModelState.IsValid)
-                    return BadRequest(new { success = false, message = "Invalid payload." });
+            var created = await _bookingService.CreateBookingAsync(request);
 
-
-                var created = await _bookingService.CreateBookingAsync(request);
-
-                return CreatedAtAction(nameof(GetBookingById), new { id = created.Id },
-                    new ApiResponse<BookingResponse>
-                    {
-                        Success = true,
-                        Message = "Booking created successfully.",
-                        Data = created
-                    });
-            }
-            catch (InvalidOperationException ex)          // domain / validation failure
-            {
-                _logger.LogWarning(ex, "Booking validation failed.");
-                return BadRequest(new { success = false, message = ex.Message });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error creating booking.");
-                return StatusCode(StatusCodes.Status500InternalServerError, new
+            return CreatedAtAction(nameof(GetBookingById), new { id = created.Id },
+                new ApiResponse<BookingResponse>
                 {
-                    success = false,
-                    message = "An error occurred while creating the booking.",
-                    details = ex.Message
+                    Success = true,
+                    Message = "Booking created successfully.",
+                    Data = created
                 });
-            }
         }
         #endregion
 
@@ -397,31 +271,13 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> CreateBookingWithSeats([FromBody] CreateBookingWithSeatsRequest request)
         {
-            try
+            var bookingResponse = await _bookingService.CreateBookingWithSeatsAsync(request);
+            return StatusCode(StatusCodes.Status201Created, new ApiResponse<BookingResponse>
             {
-                var bookingResponse = await _bookingService.CreateBookingWithSeatsAsync(request);
-                return StatusCode(StatusCodes.Status201Created, new ApiResponse<BookingResponse>
-                {
-                    Success = true,
-                    Message = "Booking created successfully with seats.",
-                    Data = bookingResponse
-                });
-            }
-            catch (InvalidOperationException ex) // Business validation (Seat booked, locked, etc.)
-            {
-                _logger.LogWarning(ex, "Booking validation failed.");
-                return BadRequest(new { success = false, message = ex.Message });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error creating booking with seats.");
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred during booking creation.",
-                    details = ex.Message
-                });
-            }
+                Success = true,
+                Message = "Booking created successfully with seats.",
+                Data = bookingResponse
+            });
         }
         #endregion
 
@@ -439,36 +295,18 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> BulkBookSeats([FromBody] BulkSeatBookingRequest request)
         {
-            try
-            {
-                var updatedBooking = await _bookingService.BulkBookSeatsAsync(
-                    request.BookingId,
-                    request.ShowId,
-                    request.SeatNos
-                );
+            var updatedBooking = await _bookingService.BulkBookSeatsAsync(
+                request.BookingId,
+                request.ShowId,
+                request.SeatNos
+            );
 
-                return Ok(new
-                {
-                    success = true,
-                    message = "Seats booked successfully using TVP.",
-                    Data = updatedBooking
-                });
-            }
-            catch (InvalidOperationException ex)
+            return Ok(new
             {
-                _logger.LogWarning(ex, "Bulk seat locking conflict.");
-                return BadRequest(new { success = false, message = ex.Message });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error during bulk seat booking.");
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred during bulk seat reservation.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Seats booked successfully using TVP.",
+                Data = updatedBooking
+            });
         }
         #endregion
 
@@ -494,30 +332,18 @@ namespace BookingService.Api.Controllers
             {
                 return BadRequest(new { success = false, message = "Only .xlsx files are allowed." });
             }
-            try
-            {
-                using var stream = file.OpenReadStream();
-                var result = await _bookingExcelService.UploadAndBulkInsertSeatsAsync(stream);
 
-                return Ok(new ApiResponse<ExcelUploadResultDto>
-                {
-                    Success = result.FailedSeats == 0,
-                    Message = result.FailedSeats == 0
-                        ? "All seats booked successfully."
-                        : $"{result.SuccessfulSeats} seats booked, {result.FailedSeats} failed.",
-                    Data = result
-                });
-            }
-            catch (Exception ex)
+            using var stream = file.OpenReadStream();
+            var result = await _bookingExcelService.UploadAndBulkInsertSeatsAsync(stream);
+
+            return Ok(new ApiResponse<ExcelUploadResultDto>
             {
-                _logger.LogError(ex, "Error processing Excel upload.");
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while parsing the Excel file.",
-                    details = ex.Message
-                });
-            }
+                Success = result.FailedSeats == 0,
+                Message = result.FailedSeats == 0
+                    ? "All seats booked successfully."
+                    : $"{result.SuccessfulSeats} seats booked, {result.FailedSeats} failed.",
+                Data = result
+            });
         }
         #endregion
 
@@ -535,29 +361,16 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> CancelBooking(Guid id)
         {
-            try
+            var success = await _bookingService.CancelBookingAsync(id);
+            if (!success)
             {
-                var success = await _bookingService.CancelBookingAsync(id);
-                if (!success)
-                {
-                    return NotFound(new { success = false, message = $"Booking with ID {id} not found." });
-                }
-                return Ok(new
-                {
-                    success = true,
-                    message = "Booking cancelled successfully."
-                });
+                return NotFound(new { success = false, message = $"Booking with ID {id} not found." });
             }
-            catch (Exception ex)
+            return Ok(new
             {
-                _logger.LogError(ex, "Error cancelling booking ID {BookingId}.", id);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while cancelling the booking.",
-                    details = ex.Message
-                });
-            }
+                success = true,
+                message = "Booking cancelled successfully."
+            });
         }
         #endregion
 
@@ -577,36 +390,14 @@ namespace BookingService.Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> UpdateBookingStatus(Guid id, [FromBody] UpdateBookingStatusRequest request)
         {
-            try
-            {
-                var updated = await _bookingService.UpdateBookingStatusAsync(id, request.PaymentStatus, request.Reason);
+            var updated = await _bookingService.UpdateBookingStatusAsync(id, request.PaymentStatus, request.Reason);
 
-                return Ok(new ApiResponse<BookingResponse>
-                {
-                    Success = true,
-                    Message = $"Booking status updated to '{request.PaymentStatus}' successfully.",
-                    Data = updated
-                });
-            }
-            catch (KeyNotFoundException ex)
+            return Ok(new ApiResponse<BookingResponse>
             {
-                return NotFound(new { success = false, message = ex.Message });
-            }
-            catch (InvalidOperationException ex)   // validation / transition rule failure
-            {
-                _logger.LogWarning(ex, "Invalid status update for booking {BookingId}.", id);
-                return BadRequest(new { success = false, message = ex.Message });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error updating status for booking ID {BookingId}.", id);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while updating status.",
-                    details = ex.Message
-                });
-            }
+                Success = true,
+                Message = $"Booking status updated to '{request.PaymentStatus}' successfully.",
+                Data = updated
+            });
         }
         #endregion
 
@@ -625,75 +416,49 @@ namespace BookingService.Api.Controllers
         [Authorize]
         public async Task<IActionResult> DownloadTicket(Guid bookingId)
         {
-            try
+            // 1. Fetch booking to validate ownership and state
+            var booking = await _bookingService.GetBookingByIdAsync(bookingId);
+            if (booking == null)
             {
-                // 1. Fetch booking to validate ownership and state
-                var booking = await _bookingService.GetBookingByIdAsync(bookingId);
-                if (booking == null)
-                {
-                    return NotFound(new { success = false, message = $"Booking with ID {bookingId} was not found." });
-                }
+                return NotFound(new { success = false, message = $"Booking with ID {bookingId} was not found." });
+            }
 
-                // 2. Verify ownership (or Admin)
-                var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-                var isOwner = Guid.TryParse(userIdClaim, out var currentUserId) && booking.UserId == currentUserId;
+            // 2. Verify ownership (or Admin)
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            var isOwner = Guid.TryParse(userIdClaim, out var currentUserId) && booking.UserId == currentUserId;
 
-                if (!isOwner && !User.IsInRole("Admin"))
-                {
-                    _logger.LogWarning("User attempted to download ticket for booking {BookingId} they don't own.", bookingId);
-                    return Forbid();
-                }
+            if (!isOwner && !User.IsInRole("Admin"))
+            {
+                _logger.LogWarning("User attempted to download ticket for booking {BookingId} they don't own.", bookingId);
+                return Forbid();
+            }
 
-                // 3. Only allow download for successful payment statuses
-                var downloadableStatuses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            // 3. Only allow download for successful payment statuses
+            var downloadableStatuses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
                 {
                     BookingPaymentStatus.Completed,
                     BookingPaymentStatus.Paid
                 };
 
-                if (!downloadableStatuses.Contains(booking.PaymentStatus))
-                {
-                    string message = booking.PaymentStatus.ToLowerInvariant() switch
-                    {
-                        "cancelled" => "Ticket cannot be downloaded because this booking has been cancelled.",
-                        "pending" => "Ticket cannot be downloaded. Please complete the payment first.",
-                        "failed" => "Ticket cannot be downloaded. Payment for this booking has failed.",
-                        "refunded" => "Ticket cannot be downloaded. This booking has been refunded.",
-                        _ => $"Ticket cannot be downloaded. Current booking status is '{booking.PaymentStatus}'."
-                    };
-
-                    return BadRequest(new
-                    {
-                        success = false,
-                        message
-                    });
-                }
-
-                // 4. Generate PDF
-                var ticket = await _ticketPdfService.BuildTicketPdfModelAsync(bookingId);
-                var pdfBytes = _ticketPdfService.GenerateTicketPdf(ticket);
-
-                return File(
-                    pdfBytes,
-                    "application/pdf",
-                    $"Ticket_{bookingId}.pdf"
-                );
-            }
-            catch (KeyNotFoundException ex)
+            var downloadable = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
-                _logger.LogWarning(ex, "Booking asset not found during PDF download.");
-                return NotFound(new { success = false, message = ex.Message });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error generating ticket PDF for booking ID {BookingId}.", bookingId);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
-                {
-                    success = false,
-                    message = "An error occurred while generating the PDF ticket.",
-                    details = ex.Message
-                });
-            }
+                BookingPaymentStatus.Completed,
+                BookingPaymentStatus.Paid
+            };
+
+            if (!downloadable.Contains(booking.PaymentStatus))
+                throw new InvalidOperationException(
+                    $"Ticket cannot be downloaded for a booking with status '{booking.PaymentStatus}'.");
+
+            // 4. Generate PDF
+            var ticket = await _ticketPdfService.BuildTicketPdfModelAsync(bookingId);
+            var pdfBytes = _ticketPdfService.GenerateTicketPdf(ticket);
+
+            return File(
+                pdfBytes,
+                "application/pdf",
+                $"Ticket_{bookingId}.pdf"
+            );
         }
         #endregion
 
@@ -712,51 +477,33 @@ namespace BookingService.Api.Controllers
         [Authorize]
         public async Task<IActionResult> GetQrCode(Guid bookingId)
         {
-            try
+            var booking = await _bookingService.GetBookingByIdAsync(bookingId);
+            if (booking == null)
             {
-                var booking = await _bookingService.GetBookingByIdAsync(bookingId);
-                if (booking == null)
-                {
-                    return NotFound(new { success = false, message = $"Booking with ID {bookingId} was not found." });
-                }
-
-                var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-                var isOwner = Guid.TryParse(userIdClaim, out var currentUserId) && booking.UserId == currentUserId;
-
-                if (!isOwner && !User.IsInRole("Admin"))
-                {
-                    return Forbid();
-                }
-
-                var validStatuses = new[] { "Completed", "Paid" };
-                if (!validStatuses.Contains(booking.PaymentStatus, StringComparer.OrdinalIgnoreCase))
-                {
-                    return BadRequest(new
-                    {
-                        success = false,
-                        message = $"QR code is only available for confirmed bookings. Current status: '{booking.PaymentStatus}'."
-                    });
-                }
-
-                var ticket = await _ticketPdfService.BuildTicketPdfModelAsync(bookingId);
-
-                return File(ticket.QrCodeImage, "image/png", $"QR_{bookingId}.png");
+                return NotFound(new { success = false, message = $"Booking with ID {bookingId} was not found." });
             }
-            catch (KeyNotFoundException ex)
+
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            var isOwner = Guid.TryParse(userIdClaim, out var currentUserId) && booking.UserId == currentUserId;
+
+            if (!isOwner && !User.IsInRole("Admin"))
             {
-                _logger.LogWarning(ex, "Booking not found for QR code generation.");
-                return NotFound(new { success = false, message = ex.Message });
+                return Forbid();
             }
-            catch (Exception ex)
+
+            var validStatuses = new[] { "Completed", "Paid" };
+            if (!validStatuses.Contains(booking.PaymentStatus, StringComparer.OrdinalIgnoreCase))
             {
-                _logger.LogError(ex, "Error generating QR code for booking ID {BookingId}.", bookingId);
-                return StatusCode(StatusCodes.Status500InternalServerError, new
+                return BadRequest(new
                 {
                     success = false,
-                    message = "An error occurred while generating the QR code.",
-                    details = ex.Message
+                    message = $"QR code is only available for confirmed bookings. Current status: '{booking.PaymentStatus}'."
                 });
             }
+
+            var ticket = await _ticketPdfService.BuildTicketPdfModelAsync(bookingId);
+
+            return File(ticket.QrCodeImage, "image/png", $"QR_{bookingId}.png");
         }
         #endregion
     }

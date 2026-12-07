@@ -4,6 +4,7 @@ using Ocelot.Configuration;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
 using Serilog;
+using Shared.Infrastructure.Extensions;
 using System.Security.Claims;
 using System.Text;
 
@@ -108,10 +109,14 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.AddSharedExceptionHandling();
+
 var app = builder.Build();
 
 //Serilog request logging (NOW it will work)
 app.UseSerilogRequestLogging();
+
+app.UseSharedExceptionHandling();
 
 app.UseIpRateLimiting();
 

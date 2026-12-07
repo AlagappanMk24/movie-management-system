@@ -22,7 +22,7 @@ namespace UserService.Infrastructure.Persistence.Repositories
         /// Retrieves all users from the database.
         /// </summary>
         #region GetUsersAsync
-        public async Task<IEnumerable<User>> GetUserAsync()
+        public async Task<IEnumerable<User>> GetUsersAsync()
         {
             using var connection = _context.CreateConnection();
 
@@ -44,7 +44,7 @@ namespace UserService.Infrastructure.Persistence.Repositories
         {
             string cacheKey = $"user_{userId}";
 
-            if (_cache.TryGetValue(cacheKey, out User cachedUser))
+            if (_cache.TryGetValue(cacheKey, out User? cachedUser) && cachedUser is { IsDeleted: false })
             {
                 return cachedUser;
             }
@@ -57,12 +57,14 @@ namespace UserService.Infrastructure.Persistence.Repositories
                 commandType: CommandType.StoredProcedure
             );
 
-            if (user != null)
+            if (user is { IsDeleted: false })
             {
                 _cache.Set(cacheKey, user, TimeSpan.FromMinutes(5));
+                return user;
             }
 
-            return user;
+            _cache.Remove(cacheKey);
+            return null;
         }
         #endregion
 
@@ -85,11 +87,13 @@ namespace UserService.Infrastructure.Persistence.Repositories
                     user.Email,
                     user.Password,
                     user.PhoneNumber,
+                    user.Role,
                     user.IsDeleted
                 },
                 commandType: CommandType.StoredProcedure
             );
-
+            _cache.Remove($"user_{user.Id}");
+            _cache.Remove($"user_email_{user.Email}");
             return user;
         }
         #endregion
@@ -99,7 +103,7 @@ namespace UserService.Infrastructure.Persistence.Repositories
         /// </summary>
         /// <param name="user">The user entity with updated values.</param>
         #region UpdateUserAsync
-        public async Task<bool> UpdateUserAsync(User user)
+        public async Task<bool> UpdateUserAsync(User user, string? previousEmail = null)
         {
             using var connection = _context.CreateConnection();
 
@@ -107,16 +111,36 @@ namespace UserService.Infrastructure.Persistence.Repositories
                 "SP_UpdateUser",
                 new
                 {
-                    Id = user.Id, 
+                    Id = user.Id,
                     UserName = user.UserName,
                     Email = user.Email,
                     PhoneNumber = user.PhoneNumber,
-                    Role = user.Role
+                    Role = user.Role,
+                    Password = user.Password
                 },
                 commandType: CommandType.StoredProcedure
             );
 
-            return rowsAffected > 0;
+            if (rowsAffected > 0)
+            {
+                // Remove the cached user profile.
+                _cache.Remove($"user_{user.Id}");
+
+                // Remove the previous email cache when the email changes.
+                if (!string.IsNullOrWhiteSpace(previousEmail))
+                {
+                    _cache.Remove($"user_email_{previousEmail}");
+                }
+
+                // Remove the current email cache.
+                if (!string.IsNullOrWhiteSpace(user.Email))
+                {
+                    _cache.Remove($"user_email_{user.Email}");
+                }
+
+                return true;
+            }
+            return false;
         }
         #endregion
 
@@ -125,17 +149,31 @@ namespace UserService.Infrastructure.Persistence.Repositories
         /// </summary>
         /// <param name="id">The user identifier.</param>
         #region DeleteUserAsync
-        public async Task<bool> DeleteUserAsync(Guid id)
+        public async Task<bool> DeleteUserAsync(Guid id, string? email = null)
         {
             using var connection = _context.CreateConnection();
 
-            var affectedRows = await connection.ExecuteAsync
-                ("SP_DeleteUser",
-                new { Id = id },
-                commandType: CommandType.StoredProcedure);
+            var affectedRows = await connection.ExecuteScalarAsync<int>(
+                 "SP_DeleteUser",
+                 new { Id = id },
+                 commandType: CommandType.StoredProcedure
+             );
 
-            return affectedRows > 0;
+            if (affectedRows > 0)
+            {
+                _cache.Remove($"user_{id}");
+
+                if (!string.IsNullOrWhiteSpace(email))
+                {
+                    _cache.Remove($"user_email_{email}");
+                }
+
+                return true;
+            }
+
+            return false;
         }
+
         #endregion
 
         /// <summary>
@@ -147,10 +185,8 @@ namespace UserService.Infrastructure.Persistence.Repositories
         {
             string cacheKey = $"user_email_{email}";
 
-            if (_cache.TryGetValue(cacheKey, out User cachedUser))
-            {
+            if (_cache.TryGetValue(cacheKey, out User? cachedUser) && cachedUser is { IsDeleted: false })
                 return cachedUser;
-            }
 
             using var connection = _context.CreateConnection();
 
@@ -160,12 +196,14 @@ namespace UserService.Infrastructure.Persistence.Repositories
                 commandType: CommandType.StoredProcedure
             );
 
-            if (user != null)
+            if (user is { IsDeleted: false })
             {
                 _cache.Set(cacheKey, user, TimeSpan.FromMinutes(5));
+                return user;
             }
 
-            return user;
+            _cache.Remove(cacheKey);
+            return null;
         }
         #endregion
     }

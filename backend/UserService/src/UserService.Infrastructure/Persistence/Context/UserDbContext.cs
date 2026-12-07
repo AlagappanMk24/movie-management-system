@@ -8,10 +8,12 @@ namespace UserService.Infrastructure.Persistence.Context
     /// </summary>
     public class UserDbContext(DbContextOptions<UserDbContext> options) : DbContext(options)
     {
-        /// <summary>Gets or sets the users database set.</summary>
         public DbSet<User> Users { get; set; }
+        public DbSet<RefreshToken> RefreshTokens { get; set; }
 
-        /// <summary>Configures database entity relationships and constraints.</summary>
+        /// <summary>
+        /// Configures database entity relationships and constraints.
+        /// </summary>
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<User>()
@@ -19,6 +21,22 @@ namespace UserService.Infrastructure.Persistence.Context
                 .IsUnique();
 
             modelBuilder.Entity<User>().HasQueryFilter(u => !u.IsDeleted);
+
+            modelBuilder.Entity<RefreshToken>(entity =>
+            {
+                entity.HasKey(rt => rt.Id);
+                entity.Property(rt => rt.Token).IsRequired().HasMaxLength(500);
+                entity.HasIndex(rt => rt.Token).IsUnique();
+                entity.HasIndex(rt => rt.UserId);
+
+                // Filter BOTH soft-deleted tokens AND soft-deleted users
+                entity.HasQueryFilter(rt => !rt.IsDeleted && rt.User != null && !rt.User.IsDeleted);
+
+                entity.HasOne(rt => rt.User)
+                      .WithMany()
+                      .HasForeignKey(rt => rt.UserId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
 
             base.OnModelCreating(modelBuilder);
         }

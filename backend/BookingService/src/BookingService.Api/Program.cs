@@ -4,6 +4,7 @@ using BookingService.Infrastructure.Extensions;
 using Hangfire;
 using Hangfire.SqlServer;
 using Serilog;
+using Shared.Infrastructure.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -46,10 +47,14 @@ builder.Services.AddHangfireServer(options =>
     options.SchedulePollingInterval = TimeSpan.FromSeconds(5);
 });
 
+builder.Services.AddSharedExceptionHandling();
+
 var app = builder.Build();
 
 // Enable Serilog HTTP Request Logging
 app.UseSerilogRequestLogging();
+
+app.UseSharedExceptionHandling();
 
 // Enable Hangfire dashboard (admin only in prod; open in dev)
 app.UseHangfireDashboard("/hangfire", new DashboardOptions
